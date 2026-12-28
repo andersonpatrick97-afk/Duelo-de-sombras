@@ -1,0 +1,12 @@
+OPÇÃO 1 - GitHub (sem instalar nada)
+1. Crie um repositório em github.com e envie todo o conteúdo desta pasta,
+   incluindo a pasta oculta .github
+2. Abra a aba "Actions" e espere "Gerar APK" terminar.
+3. Abra a execução e baixe "DueloDeSombras-apk" (vem em um .zip).
+4. Extraia o app-debug.apk, abra no celular e permita a instalação.
+
+OPÇÃO 2 - Android Studio (computador)
+Abra esta pasta no Android Studio e use Build > Build APK(s).
+
+Observação: é um APK de teste. Para publicar na Play Store é preciso
+assinar com uma chave própria.
