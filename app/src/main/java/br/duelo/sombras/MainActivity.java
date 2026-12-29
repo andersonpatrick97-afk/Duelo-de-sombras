@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -19,6 +20,11 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true); // salva o progresso
         s.setMediaPlaybackRequiresUserGesture(false);
+        // botão "Sair" do menu (a página é local, sem acesso à internet)
+        jogo.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void sair() { runOnUiThread(() -> finishAndRemoveTask()); }
+        }, "Android");
         setContentView(jogo);
         jogo.loadUrl("file:///android_asset/index.html");
     }
