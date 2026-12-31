@@ -2,6 +2,8 @@ package br.duelo.sombras;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -40,8 +42,6 @@ public class MainActivity extends Activity {
         narradora = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
             narradora.setLanguage(new Locale("pt", "BR"));
-            narradora.setPitch(0.88f);
-            narradora.setSpeechRate(0.93f);
             vozPronta = true;
         });
         WebSettings s = jogo.getSettings();
@@ -88,6 +88,13 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void falar(String texto, int voz) { narrar(texto, voz); }
             @JavascriptInterface
+            public void dizer(String texto) {
+                if (!vozPronta) return;
+                narradora.setPitch(0.75f); // fala de personagem, mais grave
+                narradora.setSpeechRate(1.0f);
+                narradora.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "fala");
+            }
+            @JavascriptInterface
             public void calar() { if (vozPronta) narradora.stop(); }
             @JavascriptInterface
             public boolean falando() { return vozPronta && narradora.isSpeaking(); }
@@ -96,25 +103,50 @@ public class MainActivity extends Activity {
         jogo.loadUrl("file:///android_asset/index.html");
     }
 
-    /** Fala com uma das vozes em português instaladas no celular. */
+    /** Fala com a melhor voz em português do celular, uma frase de cada vez. */
     private void narrar(String texto, int indice) {
         if (!vozPronta) return;
         try {
-            List<String> nomes = new ArrayList<>();
-            for (Voice v : narradora.getVoices())
-                if (v.getLocale().getLanguage().startsWith("p") && "BR".equals(v.getLocale().getCountry())
-                        && !v.isNetworkConnectionRequired())
-                    nomes.add(v.getName());
-            Collections.sort(nomes);
-            if (indice > 0 && !nomes.isEmpty()) {
-                String nome = nomes.get((indice - 1) % nomes.size());
-                for (Voice v : narradora.getVoices())
-                    if (v.getName().equals(nome)) narradora.setVoice(v);
-            } else {
-                narradora.setLanguage(new Locale("pt", "BR"));
+            boolean conectado = temInternet();
+            List<Voice> vozes = new ArrayList<>();
+            for (Voice v : narradora.getVoices()) {
+                if (!"pt".equals(v.getLocale().getLanguage()) && !"por".equals(v.getLocale().getLanguage()))
+                    continue;
+                if (!"BR".equalsIgnoreCase(v.getLocale().getCountry())
+                        && !"BRA".equalsIgnoreCase(v.getLocale().getCountry())) continue;
+                if (v.isNetworkConnectionRequired() && !conectado) continue;
+                if (v.getFeatures() != null
+                        && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                vozes.add(v);
             }
+            // as vozes "de rede" e de maior qualidade soam bem menos robóticas
+            Collections.sort(vozes, (x, y) -> {
+                if (x.isNetworkConnectionRequired() != y.isNetworkConnectionRequired())
+                    return x.isNetworkConnectionRequired() ? -1 : 1;
+                if (x.getQuality() != y.getQuality()) return y.getQuality() - x.getQuality();
+                return x.getName().compareTo(y.getName());
+            });
+            if (!vozes.isEmpty()) narradora.setVoice(vozes.get(indice % vozes.size()));
         } catch (Exception ignorado) { }
-        narradora.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "narracao");
+        narradora.setPitch(1.0f);
+        narradora.setSpeechRate(0.98f);
+        narradora.stop();
+        String[] frases = texto.split("(?<=[.!?:])\\s+");
+        for (int i = 0; i < frases.length; i++) {
+            narradora.speak(frases[i], TextToSpeech.QUEUE_ADD, null, "narracao" + i);
+            if (i < frases.length - 1)
+                narradora.playSilentUtterance(220, TextToSpeech.QUEUE_ADD, "pausa" + i);
+        }
+    }
+
+    private boolean temInternet() {
+        try {
+            ConnectivityManager c = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            NetworkCapabilities r = c.getNetworkCapabilities(c.getActiveNetwork());
+            return r != null && r.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override
