@@ -402,7 +402,7 @@ function atacar_v7(f,k){
  }else estalo(.1,k==='soco'&&f.arma!=='punhos'?5000:1800,.12);
  f.seq=f.st>0?f.seq+1:0;f.st=.85;f.golpe=k;f.gt=0;f.acertos=0;return true;
 }
-function ferir(alvo,autor,g,dirGolpe){
+function ferir_v10(alvo,autor,g,dirGolpe){
  if(alvo.vida<=0||alvo.caido>0)return;
  if(g.baixo&&alvo.y>30)return;
  const d=dirGolpe||autor.dir,bloq=alvo.def&&alvo.dir!==d;
@@ -590,14 +590,13 @@ function animar(f,dt){
  OSSOS.forEach(([a,b],i)=>{q[b*2]=q[a*2]+Math.cos(f.ang[i])*COMP[i];q[b*2+1]=q[a*2+1]+Math.sin(f.ang[i])*COMP[i]});
  let d_=anguloArma(f)-f.wang;d_=Math.atan2(Math.sin(d_),Math.cos(d_));
  f.wv+=(900*d_-48*f.wv)*dt;f.wang+=f.wv*dt;
- f.giro=f.flip>0?(1-f.flip/.42)*Math.PI*2:f.sk.giro&&f.golpe==='chute'?suave(Math.min(1,f.gt/golpeInfo(f,'chute').dur))*Math.PI*2:0;
+ f.giro=f.flip>0?(1-f.flip/.42)*Math.PI*2:0;
  const mv=f.golpe&&f.mv&&MOV[f.mv];f.spin=null;
- if(mv&&(mv.giro||mv.flip)){const g=golpeInfo(f,f.golpe),k=suave(Math.max(0,Math.min(1,(f.gt-g.ini*.5)/(g.fim-g.ini*.5))));
-  if(mv.giro)f.spin=k*Math.PI*2*mv.giro;else f.giro=-k*Math.PI*2}
+ if(mv&&mv.giro){const g=golpeInfo(f,f.golpe),k=Math.max(0,Math.min(1,f.gt/(g.ini*1.1)));f.spin=k*Math.PI*2}
  /* pés nunca atravessam nem flutuam sobre o chão */
  if(f.y===0&&f.vida>0){const chao=Math.max(q[17],q[21]);for(let i=1;i<22;i+=2)q[i]-=chao}
 }
-function passo(dt){
+function passo_v10(dt){
  if(pausado)return;
  if(estado==='cena'){t+=dt;tremor*=Math.pow(.002,dt);clarao=Math.max(0,clarao-dt);fx=fx.filter(s=>{s.v-=dt;if(s.vx!==undefined){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=s.g*dt}return s.v>0});passoCena(dt);return}
  t+=dt;cine=Math.max(0,cine-dt);tremor*=Math.pow(.002,dt);clarao=Math.max(0,clarao-dt);
@@ -849,7 +848,7 @@ const lado2=(o,w)=>[o[0]+w,o[1]-6];
 function desenhar(f){
  const q=f.pose,b=0;
  x.save();const esc=f.sk.esc||1;x.scale(f.dir*esc,esc);
- if(f.spin!=null){const c=Math.cos(f.spin),hx_q=f.pose[4];x.translate(hx_q,0);x.scale((c<0?-1:1)*Math.max(.48,Math.abs(c)),1);x.translate(-hx_q,0)}
+ if(f.spin!=null&&Math.cos(f.spin)<0){const hx_q=f.pose[4];x.translate(hx_q,0);x.scale(-1,1);x.translate(-hx_q,0)}
  if(f.giro){const cy_=f.pose[5]-18;x.translate(f.pose[4],cy_-(f.flip>0?0:Math.sin(f.giro/2)*26));x.rotate(f.giro);x.translate(-f.pose[4],-cy_)}
  const J=i=>[q[i*2],q[i*2+1]+(i<7?b:0)];
  const [cab,pe,qd,c1,m1,c2,m2,j1,f1,j2,f2]=[0,1,2,3,4,5,6,7,8,9,10].map(J);
@@ -1004,7 +1003,7 @@ function hud_v7(){
  texto(partida?{livre:rede.papel?'WI-FI · 1 CONTRA 1':'LUTA LIVRE',dupla:'DUPLA 2x2',coop:rede.papel?'WI-FI · CO-OP':'CO-OP',treino:'TREINO',sobrevivencia:'SOBREVIVÊNCIA · '+partida.vitorias}[partida.modo]:'CAP '+FASES[fase].cap+' · FASE '+numFase(fase)+' · '+FASES[fase].n,400,68,12,'center','#ffe9c4');
  if(aviso)texto(aviso.s,aviso.esq?28-ox:772+ox,108,24,aviso.esq?'left':'right',aviso.c);
  if(msg)texto(msg,400,190,76,'center','#ffe9c4');
- if(estado==='intro'&&!partida&&round===1&&ENREDO[fase]){x.fillStyle='#000b';x.fillRect(90,225,620,62);x.fillStyle='#ffcf6b';x.fillRect(90,225,620,2);texto(FASES[fase].n.toUpperCase(),400,244,13,'center','#ffcf6b');linhas(ENREDO[fase],78).forEach((l,i)=>texto(l,400,263+i*17,15,'center','#fff'))}
+ if(estado==='intro'&&!partida&&round===1&&ENREDO[fase]){x.fillStyle='#000b';x.fillRect(90,225,620,62);x.fillStyle='#ffcf6b';x.fillRect(90,225,620,2);texto(FASES[fase].n.toUpperCase()+' · CHEFE: '+CHEFES[fase].n+' ('+HAB[CHEFES[fase].h][0]+')',400,244,13,'center','#ffcf6b');linhas(ENREDO[fase],78).forEach((l,i)=>texto(l,400,263+i*17,15,'center','#fff'))}
 }
 /* desenha o lutador num quadro à parte: contorno luminoso barato, sem shadowBlur */
 function lutadorNaTela(f){
@@ -1299,7 +1298,7 @@ function montar_v7(){
   const g=el('div','grade fases',null,m);
   FASES.forEach((f,i)=>{if(f.cap!==cap)return;botao(g,(i>vencidas?'🔒 ':i<vencidas?'✓ ':'')+numFase(i),f.n,(i===fase?'on':'')+(i>vencidas?' trancado':''),()=>{if(i<=vencidas){fase=i;salvar();ir('fases')}})});
   const f=FASES[fase],r=el('div','rodape',null,m);
-  el('p',null,resultado||('Rival: '+SKINS[f.adv].n+' com '+ARMAS[f.arma].n+'. Prêmio: '+f.premio.map(nomePremio).join(', ')+'.'),r).id='info';
+  el('p',null,resultado||('Chefe: '+CHEFES[fase].n+' · '+HAB[CHEFES[fase].h][0]+': '+HAB[CHEFES[fase].h][1]+(f.premio.length?' Prêmio: '+f.premio.map(nomePremio).join(', ')+'.':'')),r).id='info';
   botao(r,'LUTAR · '+f.n,'','on grande',jogar);
  }else if(tela==='personagens'||tela==='skins'||tela==='armas'){
   titulo(tela.toUpperCase(),'inicio');
@@ -1376,11 +1375,11 @@ function fimDeLuta_v7(venceu){
  const lutada=fase;let t_;
  if(venceu){
   const nova=fase===vencidas;if(nova)vencidas++;
-  t_='VITÓRIA! '+(nova?'Liberado: '+FASES[fase].premio.map(nomePremio).join(', '):'Fase vencida de novo');
+  t_='VITÓRIA! '+(nova?'Liberado: '+(FASES[fase].premio.map(nomePremio).join(', ')||'um novo desafio'):'Fase vencida de novo');
   if(fase<FASES.length-1)fase++;
  }else t_='DERROTA. Tente de novo, ou troque de lutador e arma.';
  resultado=t_;cap=capDe(fase);salvar();
- const h=venceu&&(lutada===9?'final1':lutada===22?'final2':lutada===FASES.length-1?'final3':null);
+ const h=venceu&&(lutada===9?'final1':lutada===22?'final2':lutada===26?'final3':lutada===FASES.length-1?'final4':null);
  if(h&&!vistos[h]){vistos[h]=true;salvar();tocarFilme(h,()=>ir('fases'))}else ir('fases');
 }
 function telaCheia(){
@@ -1595,7 +1594,7 @@ function iniciar(){
  if(partida){nivel=partida.versus?1:partida.nivel;p=e=null;aliado=null;round=1;menu.style.display='none';montarFundo(partida.cen);musica(true);novoRound();som(220,.4,'sawtooth');return}
  aliado=null;nivel=Math.min(1,fase<10?fase/10:.45+(fase-10)/13*.55);musica(true);p=e=null;round=1;menu.style.display='none';montarFundo(FASES[fase].cen);novoRound();som(220,.4,'sawtooth');
 }
-function novoRound(){
+function novoRound_v10(){
  if(!partida){aliado=null;novoRound_v7();if(round===1)pausa=3.6;return}
  const vp=p?p.v:0,ve=e?e.v:0,[a,b]=partida.times;
  p=criar(a[partida.ativo[0]],230,1);e=criar(b[partida.ativo[1]],570,-1);p.v=vp;e.v=ve;
@@ -1770,6 +1769,7 @@ function medir(dt){
  if(lento>.45&&nivelAuto>0){nivelAuto--;lento=0;const h_=Object.assign({},held);ajustar();Object.assign(held,h_)}
 }
 function lutadorNaTela(f){
+ auraChefe(f);
  const q=qual(),esconde=f.sk.flutua&&f.vida>0?10+Math.sin(t*3)*5:0;
  cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,462,396);cx.setTransform(1.1,0,0,1.1,231,330);
  x=cx;desenhar(f);x=tela_;
@@ -1919,7 +1919,7 @@ function fimFilme(){
  const final_=filme&&filme.final;fimFilme_v7();if(final_)ir('creditos');
 }
 function tocarFilme(nome,depois){
- tocarFilme_v7(nome,depois);if(!filme)return;filme.final=nome==='final3';filme.nome=nome;montarCena();
+ tocarFilme_v7(nome,depois);if(!filme)return;filme.final=nome==='final4';filme.nome=nome;montarCena();
 }
 addEventListener('visibilitychange',()=>{if(document.hidden)calar()});
 /* ===== v8: narradora dos vídeos da história (voz do aparelho) ===== */
@@ -2116,7 +2116,7 @@ const rgb_=h=>{if(h.length===4)h='#'+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];const n=parse
 function sombra_(h,cor){const a=rgb_(h),b=rgb_(cor),l=(a[0]*.3+a[1]*.59+a[2]*.11)/255,q=.07+.3*l,ink=[13,8,19];
  return '#'+ink.map((c,i)=>Math.round(c*(1-q)+b[i]*q).toString(16).padStart(2,'0')).join('')}
 function emSombra(v,cor){const o=Object.assign({},v);for(const k of ['pele','cab','rou','calca','bota','focinho','mascara','barba','luva','luvas'])if(typeof o[k]==='string')o[k]=sombra_(o[k],cor);o.det=cor;return o}
-const visualDe=f=>VISUAL[f.id]||VISUAL[0];
+const visualDe=f=>f.vis||VISUAL[f.id]||VISUAL[0];
 /* forma suave fechada passando entre os pontos */
 function forma(pts,cor,traco){
  if(traco===-1){const n_=pts.length;x.beginPath();x.moveTo((pts[n_-1][0]+pts[0][0])/2,(pts[n_-1][1]+pts[0][1])/2);for(let i=0;i<n_;i++){const a=pts[i],b=pts[(i+1)%n_];x.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}x.closePath();x.strokeStyle='#0c0710';x.lineWidth=3;x.stroke();return}
@@ -2274,7 +2274,7 @@ function cabeca9(f,v,hx,hy){
 function desenhar(f){
  const q=f.pose,v=visualDe(f);
  x.save();const esc=f.sk.esc||1;x.scale(f.dir*esc,esc);
- if(f.spin!=null){const c=Math.cos(f.spin),hx_q=f.pose[4];x.translate(hx_q,0);x.scale((c<0?-1:1)*Math.max(.48,Math.abs(c)),1);x.translate(-hx_q,0)}
+ if(f.spin!=null&&Math.cos(f.spin)<0){const hx_q=f.pose[4];x.translate(hx_q,0);x.scale(-1,1);x.translate(-hx_q,0)}
  if(f.giro){const cy_=f.pose[5]-18;x.translate(f.pose[4],cy_-(f.flip>0?0:Math.sin(f.giro/2)*26));x.rotate(f.giro);x.translate(-f.pose[4],-cy_)}
  const J=i=>[q[i*2],q[i*2+1]];
  const [cab,pe,qd,c1,m1,c2,m2,j1,f1,j2,f2]=[0,1,2,3,4,5,6,7,8,9,10].map(J);
@@ -2333,8 +2333,141 @@ function montar(){if(tela==='inicio')menuPrincipal();else{montar_v8();
 function ajustarFases(){
  const m=$('menu'),g=m.querySelector('.abas')||[...m.querySelectorAll('button')].find(b=>b.textContent.includes('Capítulo 2'))?.parentNode;
  if(g&&![...g.children].some(b=>b.textContent.includes('Capítulo 3')))botao(g,(vencidas<23?'🔒 ':'')+'Capítulo 3','A Última Lua',cap===3?'on':'',()=>{if(vencidas>=23){cap=3;ir('fases')}else $('info').textContent='Vença o capítulo 2 para abrir o capítulo 3.'});
+ if(g&&![...g.children].some(b=>b.textContent.includes('Capítulo 4')))botao(g,(vencidas<27?'🔒 ':'')+'Capítulo 4','O Outro Lado',cap===4?'on':'',()=>{if(vencidas>=27){cap=4;ir('fases')}else $('info').textContent='Vença o capítulo 3 para abrir o capítulo 4.'});
  const info=$('info');if(info&&!resultado&&ENREDO[fase]&&capDe(fase)===cap)el('p','enredo',ENREDO[fase],info.parentNode).after(info);
 }
+/* ===== v10: capítulo 4, um chefe diferente por fase e golpes sem achatar ===== */
+/* habilidade: [nome curto, explicação] */
+const HAB={
+ regen:['Regeneração','Recupera vida se você parar de bater.'],
+ escudo:['Escudo','A cada poucos segundos fica quase imune.'],
+ furia:['Fúria','Com pouca vida, bate muito mais forte.'],
+ sumico:['Sumiço','Reaparece nas suas costas.'],
+ trovoes:['Tempestade','Raios caem onde você está.'],
+ ondas:['Terremoto','Lança ondas pelo chão.'],
+ vampiro:['Vampiro','Rouba vida a cada golpe.'],
+ veneno:['Veneno','Os golpes dele envenenam.'],
+ espinhos:['Espinhos','Devolve parte do dano que recebe.'],
+ gelo:['Geada','Atira cristais que congelam.'],
+ veloz:['Relâmpago','Anda e ataca muito mais rápido.'],
+ gigante:['Gigante','Enorme, e golpes fracos não o interrompem.'],
+ chamas:['Brasas','Cospe bolas de fogo.'],
+ laminas:['Chuva de Lâminas','Arremessa três lâminas de uma vez.']
+};
+/* [nome, cor, habilidade, tamanho, largura, aparência, três poderes [lutador,poder]] */
+const B=(n,c,h,esc,larg,v,pod)=>({n,c,h,esc,larg,v,pod});
+const CHEFES=[
+ B('Sayuri, a Sentinela','#ff7ab0','veloz',1,.9,{pent:'coque',mascara:'#333'},[[1,0],[1,1],[15,1]]),
+ B('Bonzo, o Guardião da Ponte','#ffb020','escudo',1.12,1.2,{pent:'careca',barba:'#ddd',chapeu:1},[[2,0],[2,1],[2,2]]),
+ B('Kage, o Reflexo','#9aa8ff','sumico',1.02,1,{pent:'capuz',mascara:'#222'},[[0,0],[0,1],[0,2]]),
+ B('Shiroi, a Viúva da Neve','#bfefff','gelo',1.04,.92,{pent:'longo',coroa:1},[[17,0],[17,1],[4,0]]),
+ B('Goro, o Ferreiro','#ff5a1f','chamas',1.18,1.28,{pent:'raspado',barba:'#222',chifrinhos:1},[[3,0],[3,1],[6,1]]),
+ B('Abade Ren','#ffe27a','regen',1.08,1.05,{pent:'careca',barba:'#eee',contas:1,peito:'manto'},[[2,0],[13,0],[2,2]]),
+ B('Yurei, o Coveiro','#6dffc4','vampiro',1.1,.95,{pent:'capuz',bico:0,presas:1},[[4,0],[4,1],[4,2]]),
+ B('Karasu, o Vigia','#b48cff','laminas',1.06,.98,{pent:'capuz',bico:1,chapeu:1},[[5,0],[5,1],[15,0]]),
+ B('Tetsujin, o Portão','#8fd0a0','gigante',1.3,1.34,{pent:'elmo',mascara:'#222'},[[6,0],[6,1],[6,2]]),
+ B('Mestre das Sombras','#ffd27a','trovoes',1.16,1.08,{pent:'longo',coroa:1,barba:'#eee'},[[7,0],[7,1],[7,2]]),
+ B('Rin Neon','#2effd0','veloz',1,.9,{pent:'curto',visor:1},[[10,0],[9,1],[15,2]]),
+ B('Cabo Zero','#4ab8ff','espinhos',1.08,1.06,{pent:'raspado',visor:1,luvas:'#246'},[[9,0],[9,1],[16,0]]),
+ B('Cobaia 13','#aaff30','veneno',1.16,1.2,{pent:'selvagem',presas:1,garras:1},[[8,0],[8,1],[11,1]]),
+ B('Zahra, a Areia Viva','#ffc870','ondas',1.06,.94,{pent:'capuz',mascara:'#432'},[[18,1],[11,0],[11,2]]),
+ B('Golem Antigo','#c8a070','gigante',1.34,1.4,{pent:'careca',chifres:1},[[6,1],[16,1],[6,0]]),
+ B('Zumbi, o Dançarino','#5cff6a','furia',1.08,1,{pent:'black',contas:1},[[10,0],[10,1],[10,2]]),
+ B('Tamamo, a Ilusionista','#ff80ff','sumico',1.06,.92,{pent:'longo',raposa:1,mascara:'#413'},[[12,0],[12,1],[12,2]]),
+ B('Mizu, o Afogado','#40d8ff','regen',1.12,1.05,{pent:'selvagem',barba:'#345'},[[4,0],[4,2],[17,0]]),
+ B('Orochi, a Rainha','#c0ff20','veneno',1.18,1.02,{pent:'naja',coroa:1},[[11,0],[11,1],[11,2]]),
+ B('Arauto da Fenda','#ff5070','trovoes',1.14,1,{pent:'capuz',chifres:1},[[5,0],[13,2],[18,2]]),
+ B('Inari, a Cobradora','#ffb0e0','chamas',1.12,.95,{pent:'coque',raposa:1,coroa:1},[[12,0],[13,1],[12,2]]),
+ B('Comandante Ferro','#ff8844','escudo',1.2,1.2,{pent:'kabuto',visor:1},[[9,0],[14,1],[6,2]]),
+ B('Vektor Suprema','#00f0ff','laminas',1.14,1,{pent:'curto',visor:1,coroa:1},[[9,0],[9,1],[9,2]]),
+ B('Ryuna, a Dragão','#ff6a20','chamas',1.14,1.02,{pent:'longo',chifres:1},[[13,0],[13,1],[13,2]]),
+ B('Titã da Arena','#ff3030','furia',1.28,1.36,{pent:'raspado',barba:'#222',luvas:'#d22'},[[16,0],[16,1],[16,2]]),
+ B('Faraó Sem Nome','#ffe040','vampiro',1.2,1.1,{pent:'chacal',coroa:1},[[18,0],[18,1],[18,2]]),
+ B('Tetsuo, o Mascarado','#ff2a4a','escudo',1.22,1.2,{pent:'kabuto',mascara:'#400',barba:'#aaa'},[[14,0],[14,1],[14,2]]),
+ B('O Porteiro do Vazio','#d0d8ff','sumico',1.2,1.1,{pent:'capuz',visor:1,chifres:1},[[5,1],[4,1],[14,2]]),
+ B('Asura de Seis Fúrias','#ff4060','furia',1.24,1.24,{pent:'selvagem',chifres:1,presas:1},[[3,0],[3,1],[16,1]]),
+ B('A Noiva da Lua','#e8d8ff','gelo',1.14,.9,{pent:'longo',coroa:1,mascara:'#546'},[[17,0],[12,1],[1,2]]),
+ B('Jorogumo','#ff40a0','veneno',1.18,1,{pent:'longo',garras:1,chifrinhos:1},[[11,0],[15,1],[8,0]]),
+ B('Raijin, Senhor do Trovão','#fff060','trovoes',1.22,1.18,{pent:'selvagem',coroa:1,barba:'#dd8'},[[18,2],[7,2],[2,1]]),
+ B('O Devorador','#a040ff','vampiro',1.32,1.3,{pent:'lobo',chifres:1,garras:1},[[8,0],[8,1],[8,2]]),
+ B('Ronin Sombrio','#ff2020','veloz',1.08,1.02,{pent:'rabo',chapeu:1,mascara:'#200'},[[0,0],[0,1],[0,2]]),
+ B('Noite, a Primeira Sombra','#ffffff','espinhos',1.34,1.2,{pent:'longo',coroa:1,chifres:1,visor:1,peito:'manto'},[[7,0],[7,2],[14,0]])
+];
+/* capítulo 4 */
+[['Portão do Vazio',5,'lanca',12],['Campo das Fúrias',3,'machado',12],['Jardim Lunar',17,'leques',13],['Teia Escarlate',11,'adagas',13],
+ ['Pico do Trovão',2,'bastao',14],['Mar de Sombras',8,'punhos',14],['Espelho Negro',0,'katana',15],['O Fim da Noite',7,'foice',15]]
+ .forEach(([n,adv,arma,cen])=>FASES.push({n,adv,arma,cen,premio:[],cap:4}));
+CAPITULOS[4]=['O Outro Lado',27,8];
+CENARIOS.push(
+ corCeu(3,['#02040c','#101c48','#4a5ac0'],'#c8d0ff',['#2c3260','#14182e','#05060e']),
+ corCeu(1,['#100214','#4a0c48','#d04880'],'#ffc0e0',['#4a2048','#200e22','#0a040c']),
+ corCeu(2,['#04100c','#0c4a40','#60c8a0'],'#e0fff0',['#1e4a40','#0c201c','#040c0a']),
+ corCeu(0,['#000000','#240404','#901010'],'#ff5040',['#2c1010','#140606','#060202'])
+);
+FAIXAS.push(['Além do Portão','dnb',28,2],['Seis Fúrias','drill',30,1],['Lua de Noiva','trap',26,2],['Teia','phonk',29,1],
+ ['Trovão no Pico','taiko',33,1],['Maré Negra','drill',25,2],['Reflexo','trap',34,1],['O Fim da Noite','dnb',32,1]);
+ENREDO.push('Além do Selo existe o lugar de onde as sombras vêm. Alguém guarda a porta.',
+ 'A raiva de mil guerreiros caídos ganhou corpo.','Uma noiva espera há séculos por quem não voltou.','Cada fio desta teia é uma lembrança roubada.',
+ 'O céu daqui responde a um só senhor.','Sob a água escura, algo com muita fome acorda.','O espelho devolve o Ronin que escolheu o poder.','Antes da primeira luz, existia Ela. Vença, e o amanhecer é de todos.');
+NARRACAO.final3=['Ronin dividiu o poder do Selo. Mas, do outro lado, alguma coisa sentiu a porta se abrir.'];
+NARRACAO.cap4=['A noite voltou a ter fim, mas as sombras continuaram chegando.','Ronin e os guardiões atravessam o portão, até onde a primeira sombra nasceu.'];
+NARRACAO.final4=['A primeira sombra não era má. Era apenas o medo de ficar sozinho no escuro.','Ronin estendeu a mão. E, pela primeira vez desde o começo de tudo, amanheceu dos dois lados.'];
+FILMES.final3=[FILMES.final3[0]];
+Object.assign(FILMES,{
+ cap4:[C(15,5,'CAPÍTULO 4','',atoresDe(0,4),{zoom:[1.3,1.05]}),C(12,5,'','',atoresDe(0,14),{zoom:[1,1.2]})],
+ final4:[C(15,5,'','',atoresDe(0,7),{zoom:[1.2,1.35]}),C(0,6,'FIM','',[[0,150,1,'katana',[[2,'soco']]],[13,290,1,'lanca',[[2.4,'p0']]],[16,430,1,'punhos',[[2.8,'soco']]],[17,540,-1,'leques',[[3.2,'soco']]],[18,660,-1,'foice',[[3.6,'soco']]]],{zoom:[1.25,1]})]
+});
+for(const nome of ['final3','cap4','final4'])FILMES[nome].forEach((c,i)=>c.texto_=NARRACAO[nome][i]);
+FILMES.trailer[5].texto_='19 lutadores · 4 capítulos · 35 chefes';
+HISTORIA_DA_FASE[27]='cap4';
+/* o chefe substitui o rival da campanha */
+function virarChefe(i){
+ const c=CHEFES[i];if(!c||!e)return;
+ const pod=c.pod.map(([s,n])=>SKINS[s].pod[n]),h=c.h;
+ e.sk=Object.assign({},e.sk,{esc:c.esc,larg:c.larg,pod});
+ if(h==='veloz'){e.sk.vel*=1.25;e.sk.vatk*=.82}
+ if(h==='vampiro')e.sk.roubo=.35;
+ if(h==='veneno')e.sk.veneno=1;
+ if(h==='gigante')e.sk.armadura=1;
+ e.nome=c.n;e.cor=p.cor===c.c?'#ffffff':c.c;e.mat='couro';
+ e.vis=Object.assign({},VISUAL[e.id],{chapeu:0,chifres:0,presas:0,coroa:0,barba:0,mascara:0,visor:0,bico:0,raposa:0,chifrinhos:0,contas:0,garras:0,luvas:0},c.v);
+ e.chefe={h,t:3,escudo:0,calmo:0,vida:100,aviso:false};
+}
+function tickChefe(dt){
+ const c=e&&e.chefe;if(!c||partida||estado!=='luta'||pausado||parado>0||e.vida<=0||p.vida<=0)return;
+ const h=c.h,livre=e.dor<=0&&e.caido<=0&&e.gelo<=0;
+ c.calmo=e.vida<c.vida?0:c.calmo+dt;c.vida=e.vida;c.t-=dt;c.escudo=Math.max(0,c.escudo-dt);
+ const diz=()=>{aviso={t:1,s:HAB[h][0]+'!',c:e.cor,esq:false}};
+ const tiro=(forma,dano,vy,y)=>tiros.push({x:e.x+e.dir*55,y:y||e.y+105,vx:e.dir*(forma==='onda'?480:430),vy:vy||0,dono:e,c:forma==='gelo'?'#bff0ff':e.cor,forma,g:{dano,emp:200,pd:true}});
+ if(h==='regen'&&c.calmo>2&&e.vida<100){e.vida=Math.min(100,e.vida+2.2*dt);c.vida=e.vida}
+ if(h==='furia'&&e.vida<45){if(!c.aviso){c.aviso=true;diz();tremor=8}e.furia=Math.max(e.furia,.5)}
+ if(c.t>0||!livre)return;
+ c.t=6;
+ if(h==='escudo'){c.escudo=2.2;c.t=8;diz();som(700,.4,'sine')}
+ else if(h==='sumico'){part(e.x,CHAO-90,e.cor,24,300,0);e.x=lim(p.x-p.dir*80);e.dir=p.x>e.x?1:-1;part(e.x,CHAO-90,e.cor,24,300,0);c.t=5;diz()}
+ else if(h==='trovoes'){tiros.push({x:p.x,y:0,vx:0,vy:0,dono:e,c:e.cor,forma:'trovao',g:{dano:11,emp:220,pd:true,kd:1},espera:.7});diz()}
+ else if(h==='ondas'){tiro('onda',10,0,18);diz()}
+ else if(h==='gelo'){tiro('gelo',5);diz()}
+ else if(h==='chamas'){tiro('fogo',11);diz();c.t=5}
+ else if(h==='laminas'){for(const vy of [-90,0,90])tiro('faca',5,vy);diz()}
+}
+/* escudo e espinhos entram no cálculo do golpe */
+function ferirChefe(alvo,autor,g,d){
+ const c=alvo.chefe;
+ if(c&&c.escudo>0)g=Object.assign({},g,{dano:g.dano*.15,kd:0,lanca:0});
+ const antes=alvo.vida;ferir_v10(alvo,autor,g,d);
+ if(c&&c.h==='espinhos'&&autor.vida>1&&antes>alvo.vida)autor.vida=Math.max(1,autor.vida-(antes-alvo.vida)*.18);
+}
+function auraChefe(f){
+ const c=f.chefe;if(!c||f.vida<=0)return;
+ x.save();x.globalCompositeOperation='lighter';x.strokeStyle=f.cor;
+ x.globalAlpha=.35+.15*Math.sin(t*4);x.lineWidth=3;x.beginPath();x.ellipse(f.x,CHAO+5,58+Math.sin(t*3)*5,11,0,0,7);x.stroke();
+ if(c.escudo>0){x.globalAlpha=.55;x.lineWidth=4;x.beginPath();x.ellipse(f.x,CHAO-f.y-92,58,104,0,0,7);x.stroke();x.globalAlpha=.12;x.fillStyle=f.cor;x.fill()}
+ x.restore();
+}
+function passo(dt){passo_v10(dt);tickChefe(dt)}
+function ferir(a,b,g,d){ferirChefe(a,b,g,d)}
+function novoRound(){novoRound_v10();if(!partida)virarChefe(fase)}
 carregarMeus();
 ajustar();montarFundo(0);
 window.claude?.hot?.snapshot(()=>({vencidas,skin,arma,traje,fase,vistos,opc:OPC}));
